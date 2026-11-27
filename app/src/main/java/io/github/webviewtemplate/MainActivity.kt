@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var awaitingLocationSettings = false
+    private var lastBackAt = 0L
     private var locationDialog: AlertDialog? = null
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -370,15 +371,21 @@ class MainActivity : AppCompatActivity() {
             requestLocationUpFront()
         }
 
-        onBackPressedDispatcher.addCallback(
+              onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (webView.canGoBack()) {
-                        webView.goBack()
-                    } else {
-                        isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
+                    webView.evaluateJavascript(
+                        "(function(){try{return window.klBack?window.klBack():false}catch(e){return false}})()"
+                    ) { result ->
+                        if (result == "true") return@evaluateJavascript
+                        val now = System.currentTimeMillis()
+                        if (now - lastBackAt < 2000) {
+                            finish()
+                        } else {
+                            lastBackAt = now
+                            Toast.makeText(this@MainActivity, "Press back again to exit", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             }
